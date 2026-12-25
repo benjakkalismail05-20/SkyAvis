@@ -130,6 +130,10 @@ with onglet1, st.form("avis"):
         manuel = g.number_input("Distance en miles (seulement pour une ville ajoutée)", 30, 10000, 1000)
     with st.container(border=True):
         st.subheader("🧍 Vous")
+        g, d = st.columns(2)
+        prenom = g.text_input("Prénom")
+        nom_passager = d.text_input("Nom")
+        st.caption("Votre nom est enregistré avec votre avis, pour ce projet scolaire.")
         a, b, c = st.columns(3)
         profil = {
             "Gender": a.selectbox("Genre", ["Female", "Male"],
@@ -156,18 +160,17 @@ with onglet1, st.form("avis"):
     valider = st.form_submit_button("Valider mon avis")
 
 with onglet1:
-    if valider and (not numero.strip() or depart == arrivee or reel is None):
+    if valider and (not prenom.strip() or not nom_passager.strip() or not numero.strip() or depart == arrivee or reel is None):
         st.session_state.pop("ligne", None)
-        st.error("Indiquez le numéro de vol, deux villes différentes et si vous êtes satisfait.")
+        st.error("Indiquez votre prénom, votre nom, le numéro de vol, deux villes différentes et si vous êtes satisfait.")
     elif valider:
         if depart in GPS and arrivee in GPS:
             profil["Flight Distance"] = distance_miles(depart, arrivee)
         ligne = pd.DataFrame([profil])[list(m["modele"].feature_names_in_)]
         p = float(m["modele"].predict_proba(ligne)[0, 1])
-        avis = {"Vol": numero.strip().upper(), "Avion": avion, "Départ": depart,
+        avis = {"Prénom": prenom.strip(), "Nom": nom_passager.strip(), "Vol": numero.strip().upper(), "Avion": avion, "Départ": depart,
                 "Arrivée": arrivee, **profil, "Réel": int(reel == "Oui"), "Probabilité": p}
-        pd.DataFrame([avis]).to_csv(FICHIER, mode="a", index=False,
-                                    header=not os.path.exists(FICHIER))
+        pd.concat([lire_avis(), pd.DataFrame([avis])]).to_csv(FICHIER, index=False)
         st.session_state["ligne"] = (ligne, p, profil["Flight Distance"])
         st.balloons()
 
