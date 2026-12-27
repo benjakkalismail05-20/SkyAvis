@@ -1,3 +1,8 @@
+"""SkyAvis : application web de prédiction de la satisfaction des passagers.
+Nécessite modele.joblib (créé par train.py) et train.csv.
+Lancement : python -m streamlit run app.py
+"""
+# Bibliothèques
 import os
 from math import asin, cos, radians, sin, sqrt
 from urllib.parse import quote
@@ -9,11 +14,13 @@ import streamlit as st
 st.set_page_config(page_title="SkyAvis", page_icon="✈️", layout="wide")
 
 
+# Chargement du modèle (gardé en mémoire)
 @st.cache_resource
 def charger_modele():
     return joblib.load("modele.joblib")
 
 
+# Chargement des données pour les graphiques
 @st.cache_data
 def charger_donnees():
     return pd.read_csv("train.csv")
@@ -25,6 +32,7 @@ except FileNotFoundError:
     st.error("Placez train.csv et test.csv dans ce dossier, puis lancez : python train.py")
     st.stop()
 
+# Nom des colonnes du jeu de données et libellé affiché
 SERVICES = {
     "Inflight wifi service": "Wifi à bord",
     "Departure/Arrival time convenient": "Horaires pratiques",
@@ -49,12 +57,14 @@ AVION = ("<svg xmlns='http://www.w3.org/2000/svg' width='320' height='320'>"
 st.markdown(f"""<style>.stApp {{background-image: url("data:image/svg+xml,{quote(AVION)}");}}</style>""",
             unsafe_allow_html=True)
 
+# Choix proposés dans le formulaire
 AVIONS = ["Airbus A220", "Airbus A320", "Airbus A321neo", "Airbus A330", "Airbus A350",
           "Boeing 737", "Boeing 777", "Boeing 787", "Embraer E190", "ATR 72"]
 VILLES = ["Casablanca, Maroc", "Rabat, Maroc", "Marrakech, Maroc", "Tanger, Maroc",
           "Agadir, Maroc", "Fès, Maroc", "Paris, France", "Madrid, Espagne",
           "Londres, Royaume-Uni", "Istanbul, Turquie", "Dubaï, Émirats arabes unis",
           "Montréal, Canada", "New York, États-Unis", "Dakar, Sénégal"]
+# Coordonnées (latitude, longitude) des villes
 GPS = {"Casablanca, Maroc": (33.37, -7.59), "Rabat, Maroc": (34.05, -6.75),
        "Marrakech, Maroc": (31.61, -8.04), "Tanger, Maroc": (35.73, -5.92),
        "Agadir, Maroc": (30.33, -9.41), "Fès, Maroc": (33.93, -4.98),
@@ -64,6 +74,7 @@ GPS = {"Casablanca, Maroc": (33.37, -7.59), "Rabat, Maroc": (34.05, -6.75),
        "New York, États-Unis": (40.64, -73.78), "Dakar, Sénégal": (14.67, -17.07)}
 
 
+# Distance entre deux villes
 def distance_miles(ville1, ville2):
     """Distance à vol d'oiseau (formule de haversine)."""
     lat1, lon1, lat2, lon2 = map(radians, GPS[ville1] + GPS[ville2])
@@ -73,8 +84,10 @@ def distance_miles(ville1, ville2):
 
 FICHIER = "avis_ensaair.csv"
 
+# Identité visuelle : logo
 SVG_LOGO = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120' width='120' height='120'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='#38bdf8'/><stop offset='1' stop-color='#0b3d91'/></linearGradient></defs><circle cx='60' cy='60' r='58' fill='url(#g)' stroke='#fff' stroke-width='3'/><path d='M22 62 98 30 74 94 58 72Z' fill='#fff'/><path d='M58 72 98 30 50 66 52 88Z' fill='#cfe8ff'/><path d='m36 20 4 9 10 1-7 7 2 10-9-5-9 5 2-10-7-7 10-1Z' fill='#ffc83d'/></svg>"
 LOGO = "data:image/svg+xml," + quote(SVG_LOGO)
+# Design de la page (CSS)
 st.markdown("""<style>
 .block-container {max-width: 1100px; padding-top: 2.5rem;}
 .hero {display:flex; flex-wrap:wrap; gap:24px; align-items:center; color:#fff; border-radius:24px;
@@ -97,10 +110,12 @@ st.markdown(f'<div class="hero"><img src="{LOGO}" alt="Logo SkyAvis"><div><h1>Sk
 st.sidebar.image(LOGO, width=120)
 
 
+# Lecture des avis déjà enregistrés
 def lire_avis():
     return pd.read_csv(FICHIER) if os.path.exists(FICHIER) else pd.DataFrame()
 
 
+# Administration : remise à zéro protégée par un code secret
 with st.sidebar:
     st.header("Administration")
     try:
@@ -119,6 +134,7 @@ with st.sidebar:
 compteurs = st.empty()
 onglet1, onglet2, onglet3 = st.tabs(["📝 Donner mon avis", "🔎 Explorer", "📊 Performance"])
 
+# Formulaire : rien n’est traité avant la validation
 with onglet1, st.form("avis"):
     with st.container(border=True):
         st.subheader("🛫 Votre vol")
@@ -163,6 +179,7 @@ with onglet1:
     if valider and (not prenom.strip() or not nom_passager.strip() or not numero.strip() or depart == arrivee or reel is None):
         st.session_state.pop("ligne", None)
         st.error("Indiquez votre prénom, votre nom, le numéro de vol, deux villes différentes et si vous êtes satisfait.")
+    # Prédiction puis enregistrement de l’avis
     elif valider:
         if depart in GPS and arrivee in GPS:
             profil["Flight Distance"] = distance_miles(depart, arrivee)
@@ -192,6 +209,7 @@ with onglet1:
                 if gain > 0.005:
                     st.write(f"À améliorer : **{nom}** ({gain * 100:+.0f} points si noté 5)")
 
+# Compteurs en haut de page
 tous = lire_avis()
 x, y = compteurs.columns(2)
 x.metric("Personnes ayant donné leur avis", len(tous))
@@ -202,6 +220,7 @@ def avis_de(choix):
     return tous[tous["Avion"] == choix] if len(tous) else tous
 
 
+# Onglet Explorer : avis par avion et données d’entraînement
 with onglet2:
     choix = st.selectbox("Choisissez un avion", AVIONS, key="avion_explorer")
     sous = avis_de(choix)
@@ -221,6 +240,7 @@ with onglet2:
         st.metric("Passagers satisfaits", f"{satisfait.mean():.1%}")
         st.bar_chart(satisfait.groupby(df["Class"]).mean())
 
+# Onglet Performance : avis par avion et scores généraux
 with onglet3:
     choix = st.selectbox("Choisissez un avion", AVIONS, key="avion_perf")
     sous = avis_de(choix)
